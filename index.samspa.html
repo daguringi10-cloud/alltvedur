@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Samspá — bera saman veðurspár</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky:#E9EEF3;        /* pale Icelandic daylight */
+    --card:#FFFFFF;
+    --ink:#14222E;        /* basalt ink */
+    --ink-soft:#5B6B78;
+    --line:#D4DEE6;
+    --teal:#146A7A;       /* deep North Atlantic teal */
+    --amber:#D98E04;      /* low winter sun */
+    --red:#B3422F;
+    --green:#1F7A4D;
+    --radius:14px;
+    --font-display:'Space Grotesk',system-ui,sans-serif;
+    --font-body:'IBM Plex Sans',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--sky);
+    color:var(--ink);
+    font-family:var(--font-body);
+    min-height:100vh;
+    padding-bottom:64px;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:0 16px}
+
+  header{padding:28px 0 8px}
+  .brand{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:30px;
+    letter-spacing:-0.02em;
+  }
+  .brand span{color:var(--teal)}
+  .tag{color:var(--ink-soft);font-size:14px;margin-top:2px}
+
+  .controls{
+    display:flex;gap:10px;margin:18px 0 6px;flex-wrap:wrap;align-items:center;
+  }
+  select{
+    font-family:var(--font-body);font-size:15px;font-weight:500;
+    padding:10px 14px;border:1px solid var(--line);border-radius:10px;
+    background:var(--card);color:var(--ink);flex:1;min-width:170px;
+    appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2314222E' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center;
+  }
+  .horizon{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .horizon button{
+    font-family:var(--font-body);font-size:14px;font-weight:500;
+    padding:10px 14px;border:none;background:transparent;color:var(--ink-soft);cursor:pointer;
+  }
+  .horizon button.active{background:var(--teal);color:#fff}
+  .horizon button:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+  .banner{
+    margin:10px 0 0;padding:10px 14px;border-radius:10px;font-size:13px;
+    background:#FFF4DC;border:1px solid #EAD194;color:#6B5212;display:none;
+  }
+  .banner.show{display:block}
+
+  .verdict{
+    margin-top:18px;padding:18px;border-radius:var(--radius);
+    background:var(--card);border:1px solid var(--line);
+    display:flex;align-items:center;gap:14px;
+  }
+  .verdict-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+  .verdict h2{font-family:var(--font-display);font-size:18px;font-weight:700}
+  .verdict p{font-size:13px;color:var(--ink-soft);margin-top:2px}
+
+  .param{
+    margin-top:14px;padding:18px;border-radius:var(--radius);
+    background:var(--card);border:1px solid var(--line);
+  }
+  .param-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+  .param-head h3{font-family:var(--font-display);font-size:15px;font-weight:700}
+  .spread{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px}
+  .spread.ok{background:#E2F3E9;color:var(--green)}
+  .spread.mid{background:#FBEFD6;color:var(--amber)}
+  .spread.bad{background:#F7E2DD;color:var(--red)}
+
+  /* the dot plot — signature element */
+  .strip{position:relative;height:64px;margin:14px 0 4px}
+  .strip-axis{position:absolute;left:0;right:0;top:50%;height:2px;background:var(--line);border-radius:2px}
+  .strip-dot{
+    position:absolute;top:50%;width:13px;height:13px;border-radius:50%;
+    transform:translate(-50%,-50%);border:2px solid var(--card);
+    box-shadow:0 1px 3px rgba(20,34,46,.25);
+    transition:left .5s cubic-bezier(.25,.8,.3,1);
+  }
+  .strip-lab{
+    position:absolute;transform:translateX(-50%);font-size:10.5px;font-weight:600;
+    color:var(--ink-soft);white-space:nowrap;transition:left .5s cubic-bezier(.25,.8,.3,1);
+  }
+  .strip-lab.up{top:2px} .strip-lab.down{bottom:2px}
+  .strip-minmax{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft)}
+
+  table{width:100%;border-collapse:collapse;margin-top:18px;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:14px}
+  th,td{padding:11px 14px;text-align:right;border-top:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{border-top:none;font-family:var(--font-display);font-size:12.5px;
+    text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+  td{font-variant-numeric:tabular-nums}
+  .src-name{font-weight:600}
+  .src-model{display:block;font-size:11px;color:var(--ink-soft);font-weight:400}
+
+  footer{margin-top:26px;font-size:12px;color:var(--ink-soft);line-height:1.6}
+  footer a{color:var(--teal)}
+  .loading{margin-top:30px;text-align:center;color:var(--ink-soft);font-size:14px}
+  @media (prefers-reduced-motion:reduce){.strip-dot,.strip-lab{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Sam<span>spá</span></div>
+    <div class="tag">Fjórar óháðar veðurspár fyrir sama stað — hvar ber þeim saman?</div>
+  </header>
+
+  <div class="controls">
+    <select id="loc" aria-label="Veldu stað"></select>
+    <div class="horizon" role="group" aria-label="Spátími">
+      <button data-h="6" class="active">+6 klst</button>
+      <button data-h="24">+24</button>
+      <button data-h="48">+48</button>
+      <button data-h="72">+72</button>
+    </div>
+  </div>
+
+  <div class="banner" id="banner">
+    Ekki náðist samband við veðurþjónustur — sýnigögn birt. Opnaðu skrána í vafra utan Claude (eða hýstu hana) til að sjá rauntímaspár.
+  </div>
+
+  <div id="content"><div class="loading">Sæki spár …</div></div>
+
+  <footer>
+    Gögn: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norge / yr.no</a> og
+    <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (ECMWF, GFS, DWD ICON).
+    Spár eru bornar saman á sömu hnitum; lítil dreifing milli punkta þýðir að líkönunum ber saman.
+  </footer>
+</div>
+
+<script>
+const LOCATIONS=[
+  {name:"Reykjavík",lat:64.1466,lon:-21.9426},
+  {name:"Garðabær",lat:64.0875,lon:-21.9233},
+  {name:"Hafnarfjörður",lat:64.0671,lon:-21.9520},
+  {name:"Keflavík",lat:64.0049,lon:-22.5624},
+  {name:"Selfoss",lat:63.9333,lon:-20.9971},
+  {name:"Akureyri",lat:65.6826,lon:-18.0907},
+  {name:"Egilsstaðir",lat:65.2653,lon:-14.3948},
+  {name:"Ísafjörður",lat:66.0749,lon:-23.1242},
+  {name:"Vestmannaeyjar",lat:63.4427,lon:-20.2734},
+  {name:"Höfn",lat:64.2539,lon:-15.2082},
+];
+const SOURCES=[
+  {id:"yr",   name:"yr.no",      model:"MET Norge",  color:"#146A7A"},
+  {id:"ecmwf",name:"ECMWF",      model:"IFS 0.25°",  color:"#7A2E8D"},
+  {id:"gfs",  name:"GFS",        model:"NOAA, BNA",  color:"#C2571A"},
+  {id:"icon", name:"ICON",       model:"DWD, Þýskal.",color:"#2C6E31"},
+];
+const PARAMS=[
+  {key:"temp",  label:"Hiti",   unit:"°C",  ok:2,  mid:4,  dec:1},
+  {key:"wind",  label:"Vindur", unit:"m/s", ok:3,  mid:6,  dec:1},
+  {key:"precip",label:"Úrkoma (næstu 6 klst)", unit:"mm", ok:0.5, mid:2, dec:1},
+];
+let horizon=6, data=null, demo=false;
+
+const locSel=document.getElementById("loc");
+LOCATIONS.forEach((l,i)=>{const o=document.createElement("option");o.value=i;o.textContent=l.name;locSel.appendChild(o);});
+locSel.addEventListener("change",load);
+document.querySelectorAll(".horizon button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".horizon button").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");horizon=+b.dataset.h;render();
+}));
+
+function targetTime(){const t=new Date();t.setMinutes(0,0,0);t.setHours(t.getHours()+horizon);return t;}
+
+/* ---------- fetching ---------- */
+async function fetchYr(lat,lon){
+  const r=await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`,{headers:{"Accept":"application/json"}});
+  if(!r.ok)throw new Error("yr "+r.status);
+  const j=await r.json();
+  // index by ISO hour
+  const map={};
+  for(const ts of j.properties.timeseries){
+    const d=ts.data;
+    map[ts.time]={
+      temp:d.instant.details.air_temperature,
+      wind:d.instant.details.wind_speed,
+      precip:d.next_6_hours?d.next_6_hours.details.precipitation_amount:null
+    };
+  }
+  return map;
+}
+async function fetchOpenMeteo(lat,lon){
+  const models="ecmwf_ifs025,gfs_seamless,icon_seamless";
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,wind_speed_10m,precipitation&models=${models}&wind_speed_unit=ms&timezone=UTC&forecast_days=4`;
+  const r=await fetch(url);
+  if(!r.ok)throw new Error("om "+r.status);
+  const j=await r.json();
+  const H=j.hourly, times=H.time;
+  const sfx={ecmwf:"ecmwf_ifs025",gfs:"gfs_seamless",icon:"icon_seamless"};
+  const out={ecmwf:{},gfs:{},icon:{}};
+  times.forEach((t,i)=>{
+    const iso=t+":00Z".replace("::",":"); // open-meteo gives "2026-06-10T12:00"
+    for(const k in sfx){
+      const s=sfx[k];
+      out[k][t+":00Z"]={ // normalize to ISO with Z (we requested UTC)
+        temp:H["temperature_2m_"+s]?.[i],
+        wind:H["wind_speed_10m_"+s]?.[i],
+        precipHour:H["precipitation_"+s]?.[i],
+        idx:i
+      };
+    }
+  });
+  // 6h precip sums
+  for(const k in out){
+    const keys=Object.keys(out[k]);
+    keys.forEach((t,i)=>{
+      let s=0,valid=false;
+      for(let h=0;h<6;h++){const e=out[k][keys[i+h]];if(e&&e.precipHour!=null){s+=e.precipHour;valid=true;}}
+      out[k][t].precip=valid?s:null;
+    });
+  }
+  return out;
+}
+function nearest(map,target){
+  // find entry whose time is closest to target (within 3h)
+  let best=null,bd=1e15;
+  for(const t in map){
+    const d=Math.abs(new Date(t)-target);
+    if(d<bd){bd=d;best=map[t];}
+  }
+  return bd<=3*3600*1000?best:null;
+}
+
+/* ---------- demo fallback ---------- */
+function demoData(){
+  const base={temp:9.2,wind:7.5,precip:0.8};
+  const jitter=(v,a)=>+(v+(Math.random()*2-1)*a).toFixed(1);
+  const mk=mult=>{
+    const m={};
+    for(let h=0;h<=78;h++){
+      const t=new Date();t.setMinutes(0,0,0);t.setHours(t.getHours()+h);
+      m[t.toISOString()]={
+        temp:jitter(base.temp+Math.sin(h/8)*2,1.4*mult),
+        wind:Math.max(0,jitter(base.wind+Math.cos(h/10)*3,2.2*mult)),
+        precip:Math.max(0,jitter(base.precip+(h>30?2:0),1.3*mult))
+      };
+    }
+    return m;
+  };
+  return {yr:mk(1),ecmwf:mk(0.9),gfs:mk(1.6),icon:mk(1.2)};
+}
+
+/* ---------- load + render ---------- */
+async function load(){
+  document.getElementById("content").innerHTML='<div class="loading">Sæki spár …</div>';
+  const L=LOCATIONS[locSel.value];
+  try{
+    const [yr,om]=await Promise.all([fetchYr(L.lat,L.lon),fetchOpenMeteo(L.lat,L.lon)]);
+    data={yr,ecmwf:om.ecmwf,gfs:om.gfs,icon:om.icon};demo=false;
+  }catch(e){
+    data=demoData();demo=true;
+  }
+  document.getElementById("banner").classList.toggle("show",demo);
+  render();
+}
+
+function spreadClass(range,p){return range<=p.ok?"ok":range<=p.mid?"mid":"bad";}
+function fmt(v,dec){return v==null?"–":v.toFixed(dec).replace(".",",");}
+
+function render(){
+  if(!data)return;
+  const target=targetTime();
+  const vals={}; // per source per param
+  SOURCES.forEach(s=>{vals[s.id]=nearest(data[s.id],target)||{};});
+
+  let okCount=0,midCount=0,badCount=0;
+  const paramHTML=PARAMS.map(p=>{
+    const pts=SOURCES.map(s=>({s,v:vals[s.id][p.key]})).filter(x=>x.v!=null);
+    if(!pts.length)return"";
+    const vs=pts.map(x=>x.v);
+    const min=Math.min(...vs),max=Math.max(...vs),range=max-min;
+    const cls=spreadClass(range,p);
+    cls==="ok"?okCount++:cls==="mid"?midCount++:badCount++;
+    const lo=min-Math.max(range*0.25,p.ok/2), hi=max+Math.max(range*0.25,p.ok/2);
+    const pos=v=>hi===lo?50:((v-lo)/(hi-lo))*92+4;
+    // alternate label position to avoid overlap
+    const sorted=[...pts].sort((a,b)=>a.v-b.v);
+    const dots=sorted.map((x,i)=>`
+      <div class="strip-dot" style="left:${pos(x.v)}%;background:${x.s.color}" title="${x.s.name}: ${fmt(x.v,p.dec)} ${p.unit}"></div>
+      <div class="strip-lab ${i%2?"down":"up"}" style="left:${pos(x.v)}%;color:${x.s.color}">${x.s.name} ${fmt(x.v,p.dec)}</div>
+    `).join("");
+    return `<section class="param">
+      <div class="param-head">
+        <h3>${p.label}</h3>
+        <span class="spread ${cls}">bil ${fmt(range,p.dec)} ${p.unit}</span>
+      </div>
+      <div class="strip"><div class="strip-axis"></div>${dots}</div>
+      <div class="strip-minmax"><span>${fmt(lo,p.dec)} ${p.unit}</span><span>${fmt(hi,p.dec)} ${p.unit}</span></div>
+    </section>`;
+  }).join("");
+
+  let vColor,vTitle,vText;
+  if(badCount===0&&midCount===0){vColor="var(--green)";vTitle="Spánum ber vel saman";vText="Öll fjögur líkönin segja nánast það sama — spáin er áreiðanleg.";}
+  else if(badCount===0){vColor="var(--amber)";vTitle="Spánum ber nokkurn veginn saman";vText="Smávægilegur munur milli líkana — stóra myndin er sú sama.";}
+  else{vColor="var(--red)";vTitle="Líkönin eru ósammála";vText="Töluverður munur milli spáa — taktu hverri spá með fyrirvara.";}
+
+  const dateStr=targetTime().toLocaleString("is-IS",{weekday:"long",hour:"2-digit",minute:"2-digit"});
+  const rows=SOURCES.map(s=>{
+    const v=vals[s.id];
+    return `<tr>
+      <td><span class="src-name" style="color:${s.color}">${s.name}</span><span class="src-model">${s.model}</span></td>
+      <td>${fmt(v.temp,1)}°</td><td>${fmt(v.wind,1)}</td><td>${fmt(v.precip,1)}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("content").innerHTML=`
+    <div class="verdict">
+      <div class="verdict-dot" style="background:${vColor}"></div>
+      <div><h2>${vTitle}</h2><p>${LOCATIONS[locSel.value].name}, ${dateStr} — ${vText}</p></div>
+    </div>
+    ${paramHTML}
+    <table aria-label="Samanburðartafla">
+      <thead><tr><th>Heimild</th><th>Hiti °C</th><th>Vindur m/s</th><th>Úrkoma mm</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+load();
+</script>
+</body>
+</html>
